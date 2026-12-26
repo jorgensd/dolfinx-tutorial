@@ -34,9 +34,6 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       build: ${{ steps.plan.outputs.build }}
-      main_ref: ${{ steps.plan.outputs.main_ref }}
-      tests: ${{ steps.plan.outputs.tests }}
-      test: ${{ steps.plan.outputs.test }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -66,36 +63,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: ./.github/workflows/book_stable.yml
+    uses: ./.github/workflows/build_book.yml
     with:
       label: ${{ matrix.label }}
       ref: ${{ matrix.ref }}
       image: ${{ matrix.image }}
       asset: ${{ matrix.asset }}
 
-  test-main:
+  # Each test uploads a mark of whether it passed, as a matrix only has one result
+  test:
     needs: plan
-    if: needs.plan.outputs.main_ref != ''
-    uses: ./.github/workflows/test_nightly.yml
-    with:
-      ref: ${{ needs.plan.outputs.main_ref }}
-      skip-book: true
-
-  # Each release test uploads a mark of whether it passed, as a matrix only has one result
-  test-release:
-    needs: plan
-    if: needs.plan.outputs.test == 'true'
+    if: needs.plan.outputs.build == 'true'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.tests) }}
-    uses: ./.github/workflows/test_stable.yml
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/run_tests.yml
     with:
+      label: ${{ matrix.label }}
       ref: ${{ matrix.ref }}
       image: ${{ matrix.image }}
       asset: ${{ matrix.asset }}
 
   deploy:
-    needs: [plan, build, test-main, test-release]
+    needs: [plan, build, test]
     # Publish whatever built and passed its tests: other versions keep their archived build
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
@@ -129,9 +119,7 @@ jobs:
 
       # A release that failed keeps its mark, so that it isn't built again on every run
       - name: Leave out builds that failed or weren't tested
-        env:
-          MAIN_TESTS: ${{ needs.test-main.result }}
-        run: python3 .github/scripts/docs_site.py gate --main-tests "$MAIN_TESTS" fresh
+        run: python3 .github/scripts/docs_site.py gate fresh
 
       # main is archived too, so that a failed nightly build falls back to the last one that built
       - name: Archive fresh builds

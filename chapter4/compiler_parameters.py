@@ -77,6 +77,7 @@ march_native = [True, False]
 
 # We choose a subset of finite element spaces, varying the order of the space to look at the effects it has on the assembly time with different compile options.
 
+# + tags=["remove-stderr"]
 results = {"Space": [], "Degree": [], "Options": [], "Time": []}
 for space in ["N1curl", "Lagrange", "RT"]:
     for degree in [1, 2, 3]:
@@ -96,6 +97,7 @@ for space in ["N1curl", "Lagrange", "RT"]:
                 results["Degree"].append(str(degree))
                 results["Options"].append("\n".join(cffi_options))
                 results["Time"].append(runtime)
+# -
 
 # We have now stored all the results to a dictionary. To visualize it, we use pandas and its Dataframe class.
 # To instpect the data in a Jupyter notebook, call the code below.

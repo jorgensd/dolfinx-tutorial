@@ -1,10 +1,9 @@
-name: Test stable build of book
+name: Build book
 
-# Builds the book of a version of the tutorial in a DOLFINx image, and uploads its HTML as the
-# artifact `docs-<label>`, or a `.failed` mark if it fails to build. The deploy workflow uses
-# this for each version it builds. On its own
-# (on a schedule, or by hand) it builds the newest release, as listed by
-# .github/docs-versions.toml, to catch it no longer building.
+# Builds the book of a commit of the tutorial in a DOLFINx image, and uploads its HTML as the artifact
+# `docs-<label>`, or a `.failed` mark if it fails to build. Called by tests.yml, for pull requests and
+# the daily run, and by deploy.yml, for each version it builds. On its own (on a schedule, or by hand)
+# it builds the newest tagged release, to catch it no longer building.
 on:
   workflow_dispatch:
   schedule:
@@ -12,7 +11,7 @@ on:
   workflow_call:
     inputs:
       label:
-        description: "Name of the version, e.g. main or v0.11"
+        description: "Name of the version, unique in the run, e.g. nightly, main or v0.11"
         type: string
         required: true
       ref:
@@ -32,7 +31,6 @@ env:
   HDF5_MPI: "ON"
   H5PY_SETUP_REQUIRES: 0
   DEB_PYTHON_INSTALL_LAYOUT: deb_system
-  LIBGL_ALWAYS_SOFTWARE: 1
 
 jobs:
   latest:
@@ -74,7 +72,8 @@ jobs:
         working-directory: book
 
     steps:
-      # The install action comes from the commit of this workflow, as older tags may not have it
+      # The install action comes from the commit of this workflow, not from the tag being built or
+      # tested, so that fixes to it also apply to older tags
       - uses: actions/checkout@v7
 
       - uses: actions/checkout@v7

@@ -1,5 +1,6 @@
 # Execute from root of repo as: docker buildx build --platform=linux/arm64,linux/amd64 -f docker/Dockerfile . --progress=plain
 
+# A release when released, nightly while developing: set by bump-my-version, see README.md
 FROM ghcr.io/fenics/dolfinx/lab:v0.12.0
 
 ARG TARGETPLATFORM

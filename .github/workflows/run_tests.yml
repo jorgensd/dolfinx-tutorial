@@ -1,16 +1,16 @@
-name: Test stable release
+name: Run tests
 
-# Runs the tests of the tutorial in the DOLFINx image of a release. The deploy workflow uses this
-# to test each release it builds before publishing it, and it uploads a mark of whether the tests
-# passed. On a pull request (or by hand) it tests the code in the image of the newest release, as
-# listed by .github/docs-versions.toml, to show whether it works in the newest DOLFINx release.
+# Runs the tests of a commit of the tutorial in a DOLFINx image. Called by tests.yml, for pull
+# requests and the daily run, and by deploy.yml, which tests every version it builds before
+# publishing it. For deploy.yml it uploads a mark of whether the tests passed or failed, as a matrix
+# only has one result.
 on:
-  pull_request:
-    branches:
-      - main
-  workflow_dispatch:
   workflow_call:
     inputs:
+      label:
+        description: "Name of what is tested, unique in the run, e.g. nightly, main or v0.11"
+        type: string
+        required: true
       ref:
         description: "Commit to test"
         type: string
@@ -25,28 +25,14 @@ on:
         default: ""
 
 jobs:
-  latest:
-    if: ${{ !inputs.image }}
-    runs-on: ubuntu-latest
-    outputs:
-      image: ${{ steps.latest.outputs.image }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Find the newest release
-        id: latest
-        run: python3 .github/scripts/docs_site.py latest
-
   test:
-    needs: latest
-    if: ${{ !cancelled() && (inputs.image || needs.latest.result == 'success') }}
+    name: test (${{ inputs.label }})
     runs-on: ubuntu-latest
-    container: ${{ inputs.image || needs.latest.outputs.image }}
+    container: ${{ inputs.image }}
     env:
       DEB_PYTHON_INSTALL_LAYOUT: deb_system
       PYVISTA_OFF_SCREEN: true
       PYVISTA_JUPYTER_BACKEND: html
-      LIBGL_ALWAYS_SOFTWARE: 1
       CC: "mpicc"
       HDF5_MPI: "ON"
       HDF5_INCLUDEDIR: "/usr/include/hdf5/openmpi"
@@ -54,6 +40,7 @@ jobs:
       OMPI_ALLOW_RUN_AS_ROOT: 1
       OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: 1
       PRTE_MCA_rmaps_default_mapping_policy: :oversubscribe
+      PIP_BREAK_SYSTEM_PACKAGES: 1
       ASSET: ${{ inputs.asset }}
 
     defaults:
@@ -61,7 +48,8 @@ jobs:
         working-directory: tutorial
 
     steps:
-      # The install action comes from the commit of this workflow, as older tags may not have it
+      # The install action comes from the commit of this workflow, not from the tag being built or
+      # tested, so that fixes to it also apply to older tags
       - uses: actions/checkout@v7
 
       - uses: actions/checkout@v7
@@ -72,9 +60,15 @@ jobs:
       - id: install
         uses: ./.github/actions/install-dependencies
 
+      - name: Configure HDF5 MPI Environment
+        run: |
+          # Evaluate architecture dynamically and write to GITHUB_ENV
+          ARCH_TRIPLET=$(gcc -print-multiarch)
+          echo "HDF5_LIBDIR=/usr/lib/${ARCH_TRIPLET}/hdf5/openmpi" >> $GITHUB_ENV
+
       - name: Install additional deps
         run: |
-          python3 -m pip install -U pip setuptools pkgconfig poetry-core poetry_dynamic_versioning
+          python3 -m pip install -U pip setuptools pkgconfig poetry-core poetry-dynamic-versioning
           python3 -m pip install --no-binary=h5py --no-build-isolation .[netgen]
 
       - name: Test complex notebooks in parallel
@@ -160,7 +154,7 @@ jobs:
       - name: Upload Navier-Stokes DFG 2D 3 plots
         uses: actions/upload-artifact@v7
         with:
-          name: DFG2D-3-${{ inputs.ref || github.sha }}
+          name: DFG2D-3-${{ inputs.label }}
           path: tutorial/chapter2/figures
           retention-days: 2
           if-no-files-found: error

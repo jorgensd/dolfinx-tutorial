@@ -1,9 +1,12 @@
 name: Install dependencies
+description: Install the system packages that the tutorial needs in a DOLFINx image
 
 runs:
   using: composite
   steps:
+    # VTK renders off-screen with EGL (libegl1), which uses software rendering without a GPU. Don't set
+    # LIBGL_ALWAYS_SOFTWARE with it: Mesa then warns for every render window
     - name: Install apt dependencies and upgrade pip
       shell: bash -el {0}
       run: |
-        apt-get update && apt-get install -y libxrender1 libgl1-mesa-dev mesa-utils gzip
+        apt-get update && apt-get install -y libxrender1 libgl1-mesa-dev mesa-utils libegl1 gzip

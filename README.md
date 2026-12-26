@@ -19,7 +19,27 @@ Each version is built once, and its HTML is kept in the [`docs-archive`](https:/
 A tag that fails to build or test gets a `.failed` mark there, and isn't built again until the mark is deleted (a build that didn't finish for other reasons, such as a cancelled job, is tried again on the next run).
 To rebuild a release, delete its tarball (or mark) from that release and run the deploy workflow.
 
-Pull requests are tested against DOLFINx nightly, and also against the newest release (in its image), to show whether the change works there too.
+For pull requests, the [test workflow](.github/workflows/tests.yml) runs the tests and builds the book against DOLFINx nightly, and also in the image of a DOLFINx release: the one that the version in [pyproject.toml](./pyproject.toml) is for, or the newest tagged release if that is a development version (`X.Y.Z.devN`).
+
+## Releasing
+
+Versions are managed with [bump-my-version](https://callowayproject.github.io/bump-my-version/), configured in [pyproject.toml](./pyproject.toml). It keeps the version, the DOLFINx image in [docker/Dockerfile](docker/Dockerfile) and the tutorial image used by Binder in [Dockerfile](Dockerfile) in sync. Each bump makes a commit, so start from a clean working tree. `bump-my-version show-bump` previews what each bump gives.
+
+1. On a branch, run `bump-my-version bump release` (`0.13.0.dev0 -> 0.13.0`) and open a pull request. Its tests and book build also run in the image of that DOLFINx release.
+2. Merge it, and tag the merged commit on `main` (the bumps don't tag):
+
+   ```bash
+   git switch main && git pull
+   git tag v0.13.0
+   git push origin v0.13.0
+   ```
+
+   The tag publishes the webpage and the docker image. Binder doesn't work from the merge until that image is published, so tag right away.
+3. In a new pull request, run `bump-my-version bump minor` (`0.13.0 -> 0.14.0.dev0`).
+
+The upper bound on `fenics-dolfinx` in [pyproject.toml](./pyproject.toml) is raised by hand. It must allow DOLFINx nightly, so raise it as soon as nightly moves to a new minor version (`<0.15.0` when nightly is `0.14.0.dev0`), or installing the tutorial there fails.
+
+For a patch release, use `bump patch` (`0.13.0 -> 0.13.1.dev0`) instead of `bump minor`, and then `bump release`.
 
 ## Contributing
 
@@ -87,7 +107,9 @@ python3 -m pip install --no-binary=h5py --no-build-isolation -e .
 
 Docker images for this tutorial can be found in the [packages tab](https://github.com/jorgensd/dolfinx-tutorial/pkgs/container/dolfinx-tutorial)
 
-Additional requirements on top of the `dolfinx/lab:nightly` images can be found at [Dockerfile](docker/Dockerfile) and [pyproject.toml](./pyproject.toml)
+The tag `vX.Y.Z` is the image of a release, `release` (and `latest`) that of the newest one, and `main` that of the `main` branch.
+
+Additional requirements on top of the `dolfinx/lab` images can be found at [Dockerfile](docker/Dockerfile) and [pyproject.toml](./pyproject.toml)
 
 ##
 
