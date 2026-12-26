@@ -5,6 +5,10 @@ name: Publish book
 # `docs-archive` release, so a push to main only rebuilds main, and a new tag only builds that tag.
 # Every build is tested, and only published if its tests pass: otherwise the version keeps its
 # archived build.
+#
+# Only runs on main deploy. GitHub Pages identifies a deployment by its commit, and can drop one from
+# a tag whose commit main already deployed, while reporting success (actions/deploy-pages#383). A
+# run for a tag thus only archives its build, and then starts a run on main that publishes it.
 # See .github/docs-versions.toml and .github/scripts/docs_site.py.
 on:
   push:
@@ -13,6 +17,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to publish, without building main again. Leave empty to build main"
+        required: false
+        default: ""
 
   # Weekly build on Mondays at 8 am, to follow DOLFINx nightly
   schedule:
@@ -48,7 +57,7 @@ jobs:
       - name: Plan builds
         id: plan
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: python3 .github/scripts/docs_site.py plan ${TAG:+--tag "$TAG"}
 
       - uses: actions/upload-artifact@v7
@@ -84,18 +93,13 @@ jobs:
       image: ${{ matrix.image }}
       asset: ${{ matrix.asset }}
 
-  deploy:
+  archive:
     needs: [plan, build, test]
-    # Publish whatever built and passed its tests: other versions keep their archived build
+    # Archive whatever built and passed its tests: other versions keep their archived build
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write # To keep the builds in the docs-archive release
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
 
@@ -132,7 +136,46 @@ jobs:
           for f in fresh/*.tar.gz fresh/*.failed; do
             gh release upload "$ARCHIVE" "$f" --clobber
           done
-          python3 .github/scripts/docs_site.py archived
+
+  # The run on main waits for this one, as they are in the same concurrency group
+  publish-tag:
+    needs: archive
+    if: ${{ !cancelled() && needs.archive.result == 'success' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # To start the run on main
+    steps:
+      - name: Publish the release from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: gh workflow run deploy.yml --ref "$MAIN" -f tag="$GITHUB_REF_NAME"
+
+  # The conditions of this job and the next let a release be published when main fails to build
+  assemble:
+    needs: archive
+    if: ${{ !cancelled() && needs.archive.result == 'success' && github.ref_type != 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # To remove unused builds from the docs-archive release
+      pages: read # For the base path of the site, from configure-pages
+    outputs:
+      id: ${{ steps.mark.outputs.id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: site-plan
+
+      - name: List archived builds
+        run: python3 .github/scripts/docs_site.py archived
 
       - name: Setup Pages
         id: pages
@@ -145,6 +188,14 @@ jobs:
 
       - name: Add version switcher
         run: python3 .github/scripts/docs_site.py inject site
+
+      # Read back from the web page by the deploy job
+      - name: Mark the site with this run
+        id: mark
+        run: |
+          id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "$id" > site/_versions/deployed.txt
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
       - name: Remove unused builds from the archive
         run: |
@@ -160,6 +211,39 @@ jobs:
         with:
           path: site
 
+  # A job of its own: in the job that uploads the page artifact, deploy-pages can list the run's
+  # artifacts before the new one shows up, and fail (actions/deploy-pages#451). Re-running this
+  # job alone then deploys the artifact that is already uploaded.
+  deploy:
+    needs: assemble
+    if: ${{ !cancelled() && needs.assemble.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy to GH Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+      # deploy-pages can report success without the web page changing. Pages are cached for up to
+      # 10 minutes, so wait a bit longer than that before giving up.
+      - name: Check that the web page is updated
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED: ${{ needs.assemble.outputs.id }}
+        run: |
+          for _ in $(seq 44); do
+            found=$(curl -fsSL --max-time 30 "${PAGE_URL%/}/_versions/deployed.txt" || true)
+            if [ "$found" = "$EXPECTED" ]; then
+              echo "${PAGE_URL} is updated"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::GitHub Pages reported success, but ${PAGE_URL} isn't updated (expected ${EXPECTED}, found '${found}'). Run this workflow by hand on main."
+          exit 1
