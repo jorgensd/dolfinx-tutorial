@@ -2,7 +2,8 @@
 name: Build and publish platform dependent docker image
 
 # A tag vX.Y.Z publishes the image as `vX.Y.Z`, `release` and `latest`, and a push to main that
-# changes the image publishes it as `main`. Pull requests and manual runs only build it.
+# changes the image publishes it as `main`. A manual run only builds it. It isn't built for pull
+# requests, as that takes long: run it by hand on a branch that changes docker/Dockerfile.
 on:
   push:
     branches:
@@ -10,14 +11,10 @@ on:
     tags:
       - "v*"
     # Not applied to tags
-    paths: &paths
+    paths:
       - "docker/Dockerfile"
       - "pyproject.toml"
       - ".github/workflows/publish_docker.yml"
-  pull_request:
-    branches:
-      - "main"
-    paths: *paths
   workflow_dispatch:
 
 env:
@@ -28,7 +25,7 @@ jobs:
   build:
     strategy:
       matrix:
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        os: ["ubuntu-26.04", "ubuntu-26.04-arm"]
     runs-on: ${{ matrix.os }}
 
     permissions:
@@ -57,7 +54,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
       - name: Set architecture tag (amd64)
-        if: ${{ matrix.os == 'ubuntu-24.04' }}
+        if: ${{ matrix.os == 'ubuntu-26.04' }}
         run: echo "ARCH_TAG=amd64" >> $GITHUB_ENV
 
       - name: Set architecture tag (arm)
