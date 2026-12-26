@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pdbpp", "ipython", "ruff", "pre-commit"]
+dev = ["pdbpp", "ipython", "ruff", "pre-commit", "bump-my-version"]
 netgen = [
     "ngsPETSc>=0.2.1",
 ] # Has to be optional as we cant get netgen on linux/arm64
@@ -48,3 +48,55 @@ section-order = [
 
 [tool.ruff.lint.isort.sections]
 "mpi" = ["mpi4py", "petsc4py"]
+
+
+[tool.bumpversion]
+allow_dirty = false
+commit = true
+message = "Bump version: {current_version} → {new_version}"
+# Releases are tagged by hand, as a pushed v* tag publishes the web page and the docker image:
+# see Releasing in README.md
+tag = false
+sign_tags = false
+tag_name = "v{new_version}"
+tag_message = "Bump version: {current_version} → {new_version}"
+current_version = "0.12.0"
+# X.Y.Z.devN while developing, X.Y.Z when released
+parse = '(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(\.(?P<release>dev)(?P<pre_n>\d+))?'
+serialize = ["{major}.{minor}.{patch}.{release}{pre_n}", "{major}.{minor}.{patch}"]
+
+[tool.bumpversion.parts.release]
+# "final" is the released state: never written in the version, reached with `bump release`
+values = ["dev", "final"]
+optional_value = "final"
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+# Anchored, so it is the [project] version and not current_version
+regex = true
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+
+# Binder runs in the tutorial image of the newest release
+[[tool.bumpversion.files]]
+filename = "Dockerfile"
+include_bumps = ["release"]
+regex = true
+search = 'dolfinx-tutorial:v\S+'
+replace = 'dolfinx-tutorial:v{new_version}'
+
+# The tutorial image is built on DOLFINx X.Y.0 when released. A patch release is already on it
+[[tool.bumpversion.files]]
+filename = "docker/Dockerfile"
+include_bumps = ["release"]
+ignore_missing_version = true
+search = 'dolfinx/lab:nightly'
+replace = 'dolfinx/lab:v{new_major}.{new_minor}.0'
+
+# ... and on nightly while developing the next minor version
+[[tool.bumpversion.files]]
+filename = "docker/Dockerfile"
+include_bumps = ["major", "minor"]
+regex = true
+search = 'dolfinx/lab:v\S+'
+replace = 'dolfinx/lab:nightly'

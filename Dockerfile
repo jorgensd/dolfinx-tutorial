@@ -1,4 +1,5 @@
-FROM ghcr.io/jorgensd/dolfinx-tutorial:v0.10.0
+# Image used by Binder. The version is set by bump-my-version, see Releasing in README.md
+FROM ghcr.io/jorgensd/dolfinx-tutorial:v0.12.0
 
 # create user with a home directory
 ARG NB_USER=jovyan

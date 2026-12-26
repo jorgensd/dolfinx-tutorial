@@ -1,0 +1,50 @@
+name: Test tutorial
+
+# Runs the tests and builds the book, both in DOLFINx nightly and in the image of a release: the one
+# that the version in pyproject.toml is for, tagged or not, so that a release is tested before it is
+# tagged, or else (for a development version) the newest tagged one. The daily run only uses nightly.
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.images.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the images to test in
+        id: images
+        run: python3 .github/scripts/docs_site.py images ${{ github.event_name == 'schedule' && '--nightly-only' || '' }}
+
+  test:
+    needs: images
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.images.outputs.matrix) }}
+    uses: ./.github/workflows/run_tests.yml
+    with:
+      label: ${{ matrix.label }}
+      ref: ${{ github.sha }}
+      image: ${{ matrix.image }}
+
+  book:
+    needs: images
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.images.outputs.matrix) }}
+    uses: ./.github/workflows/build_book.yml
+    with:
+      label: ${{ matrix.label }}
+      ref: ${{ github.sha }}
+      image: ${{ matrix.image }}
+      asset: docs-${{ matrix.label }}.tar.gz

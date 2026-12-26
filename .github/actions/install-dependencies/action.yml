@@ -1,4 +1,5 @@
 name: Install dependencies
+description: Install the system packages that the tutorial needs in a DOLFINx image
 
 runs:
   using: composite
