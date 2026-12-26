@@ -14,4 +14,6 @@ nightly_image = "ghcr.io/fenics/dolfinx/lab:nightly"
 
 # Per-minor overrides of `image`
 [images]
+"0.12" = "ghcr.io/fenics/dolfinx/lab:v0.12.0"
+"0.11" = "ghcr.io/fenics/dolfinx/lab:v0.11.0"
 "0.10" = "ghcr.io/fenics/dolfinx/lab:v0.10.0-r1"
