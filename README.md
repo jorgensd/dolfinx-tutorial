@@ -34,7 +34,7 @@ Versions are managed with [bump-my-version](https://callowayproject.github.io/bu
    git push origin v0.13.0
    ```
 
-   The tag publishes the webpage and the docker image. Binder doesn't work from the merge until that image is published, so tag right away.
+   The tag builds and tests the webpage, and then starts a "Publish book" run on `main` that publishes it. It also publishes the docker image. Binder doesn't work from the merge until that image is published, so tag right away.
 3. In a new pull request, run `bump-my-version bump minor` (`0.13.0 -> 0.14.0.dev0`).
 
 The upper bound on `fenics-dolfinx` in [pyproject.toml](./pyproject.toml) is raised by hand. It must allow DOLFINx nightly, so raise it as soon as nightly moves to a new minor version (`<0.15.0` when nightly is `0.14.0.dev0`), or installing the tutorial there fails.
