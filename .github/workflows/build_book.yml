@@ -31,7 +31,6 @@ env:
   HDF5_MPI: "ON"
   H5PY_SETUP_REQUIRES: 0
   DEB_PYTHON_INSTALL_LAYOUT: deb_system
-  LIBGL_ALWAYS_SOFTWARE: 1
 
 jobs:
   latest:
