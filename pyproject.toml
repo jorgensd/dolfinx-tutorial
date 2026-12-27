@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "DOLFINx_Tutorial"
-version = "0.12.0"
+version = "0.13.0.dev0"
 dependencies = [
     "jupyter-book<2.0",
     "meshio",
@@ -60,7 +60,7 @@ tag = false
 sign_tags = false
 tag_name = "v{new_version}"
 tag_message = "Bump version: {current_version} → {new_version}"
-current_version = "0.12.0"
+current_version = "0.13.0.dev0"
 # X.Y.Z.devN while developing, X.Y.Z when released
 parse = '(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(\.(?P<release>dev)(?P<pre_n>\d+))?'
 serialize = ["{major}.{minor}.{patch}.{release}{pre_n}", "{major}.{minor}.{patch}"]
