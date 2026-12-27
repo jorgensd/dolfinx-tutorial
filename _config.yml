@@ -32,6 +32,9 @@ launch_buttons:
   binderhub_url: "https://mybinder.org"
 
 sphinx:
+  # Merge `config` into what Jupyter Book derives from the other settings. Otherwise setting
+  # html_theme_options removes the GitHub buttons
+  recursive_update: true
   # Copies the tutorials' animations for the gallery on the front page
   local_extensions:
     gallery: _ext

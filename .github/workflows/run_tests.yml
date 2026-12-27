@@ -33,6 +33,8 @@ jobs:
       DEB_PYTHON_INSTALL_LAYOUT: deb_system
       PYVISTA_OFF_SCREEN: true
       PYVISTA_JUPYTER_BACKEND: html
+      # Without this, VTK tries X11 before EGL, and warns that there is no X server
+      VTK_DEFAULT_OPENGL_WINDOW: vtkEGLRenderWindow
       CC: "mpicc"
       HDF5_MPI: "ON"
       HDF5_INCLUDEDIR: "/usr/include/hdf5/openmpi"

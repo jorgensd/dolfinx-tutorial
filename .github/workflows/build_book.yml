@@ -60,6 +60,8 @@ jobs:
     env:
       PYVISTA_OFF_SCREEN: false
       PYVISTA_JUPYTER_BACKEND: html
+      # Without this, VTK tries X11 before EGL, and warns that there is no X server
+      VTK_DEFAULT_OPENGL_WINDOW: vtkEGLRenderWindow
       CC: "mpicc"
       HDF5_INCLUDEDIR: "/usr/include/hdf5/openmpi"
       PIP_BREAK_SYSTEM_PACKAGES: 1
